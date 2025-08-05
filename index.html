@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <title>ตัวอย่าง JavaScript</title>
+  <style>
+    body { font-family: system-ui, sans-serif; padding: 1rem; background: #f9f9fb; }
+    pre { background: #eef; padding: .75rem; border-radius: 6px; }
+  </style>
+</head>
+<body>
+
+  <h1>ตัวอย่างโปรแกรมพื้นฐานด้วย JavaScript</h1>
+  <p>เปิด DevTools (Console) ดูผลลัพธ์ได้</p>
+
+  <script>
+    // ข้อมูลเบื้องต้น
+    const userName = "Vorapon";
+    const major = "Computer Science";
+
+    // 1. คำนวณอายุ (พ.ศ.)
+    const birthYearBuddhist = 2548;
+    const currentYearBuddhist = 2568;
+    const ageYears = currentYearBuddhist - birthYearBuddhist;
+    console.log(`คุณอายุ ${ageYears} ปี`);
+
+    // 2. ตรวจสอบคะแนนนักเรียน
+    const student = {
+      name: "Voraphon",
+      score: 30,
+      passed: false
+    };
+
+    if (typeof student.score === "number") {
+      student.passed = student.score >= 50;
+    } else {
+      console.warn("คะแนนต้องเป็นตัวเลข");
+    }
+
+    console.log(
+      `นักเรียน: ${student.name}, คะแนน: ${student.score}, ผ่าน: ${student.passed}`
+    );
+
+    // 3. แสดงเลขคู่ 0–20
+    const evenNumbers = [];
+    for (let i = 0; i <= 20; i += 1) {
+      if (i % 2 === 0) evenNumbers.push(i);
+    }
+    console.log("ตัวเลขคู่จาก 0 ถึง 20:", evenNumbers.join(", "));
+
+    // 4. สภาพอากาศ
+    const weather = "rainy"; // "hot", "cold", "rainy"
+    switch (weather) {
+      case "hot":
+        console.log("อากาศร้อน: ดื่มน้ำให้เพียงพอและใส่หมวก");
+        break;
+      case "cold":
+        console.log("อากาศหนาว: ใส่เสื้อผ้าอุ่นๆ");
+        break;
+      case "rainy":
+        console.log("ฝนตก: พกร่มหรือใส่เสื้อกันฝน");
+        break;
+      default:
+        console.log("ไม่รู้จักสภาพอากาศ");
+    }
+
+    // 5. ผลรวมของตัวเลขในอาร์เรย์
+    const numbers = [3, 7, 1, 9, 12, 5, 8, 10, 2, 4];
+    const total = numbers.reduce((acc, n, idx) => {
+      if (typeof n !== "number") {
+        console.warn(`ค่าที่ตำแหน่ง ${idx} ไม่ใช่ตัวเลข`);
+        return acc;
+      }
+      return acc + n;
+    }, 0);
+    console.log("ผลรวมของตัวเลขในอาร์เรย์:", total);
+
+    // 1. การคำนวณพื้นที่
+function calculateArea(width, height) {
+  if (typeof width !== "number" || typeof height !== "number") {
+    console.warn("width และ height ต้องเป็นตัวเลข");
+    return null;
+  }
+  if (width < 0 || height < 0) {
+    console.warn("ห้ามใส่ค่าติดลบ");
+    return null;
+  }
+  return width * height;
+}
+console.log("พื้นที่ 5x10 =", calculateArea(5, 10)); // 50
+
+// 2. การจัดการสินค้า
+const products = ["หมวก", "เสื้อ", "กางเกง", "รองเท้า", "แว่นตา"];
+console.log("เริ่มต้น:", products);
+products.push("กระเป๋า");
+console.log("หลังเพิ่ม:", products);
+const removed = products.pop();
+console.log("ลบออก:", removed);
+console.log("ตอนนี้:", products);
+
+// 3. การหาชื่อที่ยาวกว่า 5 ตัวอักษร
+const names = ["สมชาย", "สุชานัน", "วิชาติ", "มจุราฐ", "ปาปีก้า", "จาราจร"];
+const longNames = names.filter(name => name.length > 5);
+console.log("ชื่อยาวกว่า 5 ตัวอักษร:", longNames);
+
+// 4. แปลงราคา (หักส่วนลด 10%)
+const prices = [100, 250, 399.99, 50, 120, 89.5, 300, 15, 60, 199];
+const discounted = prices.map(p => {
+  if (typeof p !== "number") return p;
+  return +(p * 0.9).toFixed(2); // หัก 10% และปัดให้ 2 ตำแหน่ง
+});
+console.log("ราคาหลังหักส่วนลด 10%:", discounted);
+
+// 5. คะแนนเฉลี่ย
+function getAverageScore(scores) {
+  if (!Array.isArray(scores) || scores.length === 0) {
+    console.warn("ต้องส่งอาร์เรย์คะแนนที่ไม่ว่าง");
+    return null;
+  }
+  const sum = scores.reduce((acc, v) => {
+    if (typeof v !== "number") {
+      console.warn("พบค่าที่ไม่ใช่ตัวเลขในอาร์เรย์:", v);
+      return acc;
+    }
+    return acc + v;
+  }, 0);
+  return sum / scores.length;
+}
+const studentScores = [78, 85, 90, 66, 72, 88, 95, 59, 81, 77];
+console.log("คะแนนเฉลี่ย:", getAverageScore(studentScores)?.toFixed(2));
+
+  </script>
+
+</body>
+</html>

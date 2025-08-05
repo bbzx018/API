@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <title>Random User Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Day.js -->
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
+  <!-- Plotly.js -->
+  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0; padding: 1rem;
+      max-width: 1100px; margin-left:auto; margin-right:auto;
+      background: #f5f7fa;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.08);
+      padding: 1rem; margin-bottom: 1rem;
+    }
+    img { border-radius: 50%; }
+    .user {
+      display: flex; gap: 1rem;
+      border-bottom: 1px solid #e5e9f2;
+      padding: 0.5rem 0;
+    }
+    .small { font-size: 0.85rem; color: #555; }
+    button {
+      background: #6366f1; color: white;
+      border: none; padding: 0.6rem 1rem;
+      border-radius: 8px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <h1>Random User Dashboard</h1>
+  <div class="card">
+    <label>จำนวนผู้ใช้: <input id="count" type="number" value="20" min="1" max="100"></label>
+    <button id="fetchBtn">โหลดข้อมูล</button>
+  </div>
+
+  <div class="card">
+    <h2>จำนวนผู้ใช้ตามประเทศ</h2>
+    <div id="chart-country" style="height:320px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>รายชื่อผู้ใช้</h2>
+    <div id="user-list"></div>
+  </div>
+
+<script>
+function escapeHTML(str) {
+  return str.replace(/[&<>'"]/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])
+  );
+}
+
+async function fetchUsers(count) {
+  const res = await fetch(`https://randomuser.me/api/?results=${count}`);
+  if (!res.ok) throw new Error(res.statusText);
+  return res.json();
+}
+
+function groupByCountry(users) {
+  return users.reduce((acc, u) => {
+    const country = u.location.country;
+    acc[country] = (acc[country] || 0) + 1;
+    return acc;
+  }, {});
+}
+
+function render(data) {
+  const users = data.results;
+
+  // Group by country
+  const grouped = groupByCountry(users);
+  const sorted = Object.entries(grouped).sort((a,b) => b[1]-a[1]);
+
+  // Plotly bar chart
+  Plotly.newPlot('chart-country', [{
+    x: sorted.map(s => s[0]),
+    y: sorted.map(s => s[1]),
+    type: 'bar'
+  }], {margin:{t:20,b:120}, xaxis:{tickangle:-45}});
+
+  // User list
+  const listDiv = document.getElementById('user-list');
+  listDiv.innerHTML = '';
+  users.forEach(u=>{
+    const div = document.createElement('div');
+    div.className = 'user';
+    div.innerHTML = `
+      <img src="${escapeHTML(u.picture.medium)}" alt="profile">
+      <div>
+        <div><strong>${escapeHTML(u.name.title)} ${escapeHTML(u.name.first)} ${escapeHTML(u.name.last)}</strong></div>
+        <div class="small">${escapeHTML(u.email)}</div>
+        <div class="small">ประเทศ: ${escapeHTML(u.location.country)}</div>
+        <div class="small">เกิด: ${dayjs(u.dob.date).format('YYYY-MM-DD')} (${u.dob.age} ปี)</div>
+        <div class="small">สมัครเมื่อ: ${dayjs(u.registered.date).format('YYYY-MM-DD')}</div>
+      </div>
+    `;
+    listDiv.appendChild(div);
+  });
+}
+
+document.getElementById('fetchBtn').addEventListener('click', async ()=>{
+  const count = document.getElementById('count').value;
+  try {
+    const data = await fetchUsers(count);
+    render(data);
+  } catch(e) {
+    alert("Error: " + e.message);
+  }
+});
+
+// โหลดครั้งแรก
+document.getElementById('fetchBtn').click();
+</script>
+</body>
+</html>

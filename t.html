@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Random User Dashboard with Axios, Plotly & Day.js</title>
+
+  <!-- Axios -->
+  <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+  <!-- Day.js -->
+  <script src="https://cdn.jsdelivr.net/npm/dayjs@1/dayjs.min.js"></script>
+  <!-- Plotly.js -->
+  <script src="https://cdn.plot.ly/plotly-2.24.1.min.js"></script>
+
+  <style>
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      margin: 0;
+      padding: 1rem;
+      max-width: 1100px;
+      margin-left: auto;
+      margin-right: auto;
+      background: #f0f4f9;
+      color: #1f2d3d;
+    }
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 0.25rem;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.75rem;
+      align-items: flex-end;
+      margin-bottom: 1rem;
+    }
+    .card {
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 12px 32px rgba(31,45,61,0.08);
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      font-size: 0.9rem;
+    }
+    input[type=number] {
+      padding: 0.5rem 0.75rem;
+      border-radius: 6px;
+      border: 1px solid #d1d9e6;
+      width: 100px;
+      font-size: 0.9rem;
+    }
+    button {
+      cursor: pointer;
+      background: #6366f1;
+      border: none;
+      color: white;
+      padding: 0.65rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      transition: background 0.2s;
+    }
+    button:hover {
+      background: #4f46e5;
+    }
+    .user {
+      display: flex;
+      gap: 1rem;
+      border-bottom: 1px solid #e5e9f2;
+      padding: 0.75rem 0;
+      align-items: center;
+    }
+    .user img {
+      border-radius: 50%;
+      width: 64px;
+      height: 64px;
+      flex-shrink: 0;
+    }
+    .small {
+      font-size: 0.75rem;
+      color: #555;
+      margin-top: 2px;
+    }
+    .flex {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .chart-wrapper {
+      min-width: 250px;
+      flex: 1;
+    }
+    .summary-box {
+      background: #f7f9fc;
+      padding: 0.75rem 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      margin-top: 4px;
+    }
+    .badge {
+      background: #eef2f7;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.65rem;
+      display: inline-block;
+      margin-right: 6px;
+    }
+    a {
+      color: #1f2d3d;
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+    @media (max-width: 900px) {
+      .controls { flex-direction: column; align-items: stretch; }
+    }
+  </style>
+</head>
+<body>
+  <h1>Random User Dashboard</h1>
+  <div class="card">
+    <div class="controls">
+      <label>
+        จำนวนผู้ใช้ (1–100)
+        <input id="count" type="number" value="30" min="1" max="100">
+      </label>
+      <div>
+        <button id="fetchBtn">ดึงข้อมูลผู้ใช้</button>
+      </div>
+    </div>
+    <div class="summary-box" id="summary">
+      กดปุ่ม “ดึงข้อมูลผู้ใช้” เพื่อโหลดข้อมูลจาก <strong>RandomUser API</strong> แล้วแสดงสถิติและรายชื่อด้านล่าง
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="flex">
+      <div class="chart-wrapper">
+        <h2>จำนวนผู้ใช้ตามประเทศ</h2>
+        <div id="chart-country" style="height:300px;"></div>
+      </div>
+      <div class="chart-wrapper">
+        <h2>การกระจายอายุ (Histogram)</h2>
+        <div id="chart-age" style="height:300px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>รายชื่อผู้ใช้</h2>
+    <div id="user-list"></div>
+  </div>
+
+<script>
+  // helper escape
+  function escapeHTML(str) {
+    if (!str) return '';
+    return str.replace(/[&<>'"]/g, c =>
+      ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])
+    );
+  }
+
+  function groupByCountry(users) {
+    return users.reduce((acc, u) => {
+      const country = u.location.country || 'Unknown';
+      acc[country] = (acc[country] || 0) + 1;
+      return acc;
+    }, {});
+  }
+
+  function buildAgeArray(users) {
+    return users.map(u => u.dob.age).filter(v => typeof v === 'number');
+  }
+
+  async function fetchUsers(count) {
+    const url = `https://randomuser.me/api/?results=${encodeURIComponent(count)}&nat=us,gb,fr,br,ca,au,th,dk,fi`;
+    const res = await axios.get(url);
+    return res.data;
+  }
+
+  function renderCharts(users) {
+    // Country bar chart
+    const countryCounts = groupByCountry(users);
+    const countryEntries = Object.entries(countryCounts).sort((a,b) => b[1]-a[1]);
+    const countryNames = countryEntries.map(e => e[0]);
+    const countryValues = countryEntries.map(e => e[1]);
+    Plotly.newPlot('chart-country', [{
+      x: countryNames,
+      y: countryValues,
+      type: 'bar',
+      hovertemplate: '%{x}: %{y}<extra></extra>'
+    }], {
+      margin: { t: 30, b: 100 },
+      xaxis: { tickangle: -45, automargin: true, title: 'ประเทศ' },
+      yaxis: { title: 'จำนวนผู้ใช้' }
+    }, {responsive: true});
+
+    // Age histogram
+    const ages = buildAgeArray(users);
+    Plotly.newPlot('chart-age', [{
+      x: ages,
+      type: 'histogram',
+      autobinx: true
+    }], {
+      margin: { t: 30, b: 50 },
+      xaxis: { title: 'อายุ' },
+      yaxis: { title: 'จำนวน' }
+    }, {responsive: true});
+  }
+
+  function renderUserList(users) {
+    const listDiv = document.getElementById('user-list');
+    listDiv.innerHTML = '';
+    users.forEach(u => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'user';
+      const name = `${u.name.title} ${u.name.first} ${u.name.last}`;
+      wrapper.innerHTML = `
+        <img src="${escapeHTML(u.picture.medium)}" alt="avatar">
+        <div style="flex:1;">
+          <div><strong>${escapeHTML(name)}</strong> <span class="badge">${escapeHTML(u.location.country)}</span></div>
+          <div class="small">อีเมล: <a href="mailto:${escapeHTML(u.email)}">${escapeHTML(u.email)}</a></div>
+          <div class="small">เกิด: ${dayjs(u.dob.date).format('YYYY-MM-DD')} (อายุ ${u.dob.age})</div>
+          <div class="small">สมัคร: ${dayjs(u.registered.date).format('YYYY-MM-DD')}</div>
+          <div class="small">โทร: ${escapeHTML(u.phone)}</div>
+        </div>
+      `;
+      listDiv.appendChild(wrapper);
+    });
+  }
+
+  function updateSummary(users) {
+    const total = users.length;
+    const ages = buildAgeArray(users);
+    const avgAge = ages.length ? (ages.reduce((a,b)=>a+b,0)/ages.length).toFixed(1) : '-';
+    const countries = Object.keys(groupByCountry(users)).length;
+    const earliestReg = users
+      .map(u => dayjs(u.registered.date))
+      .sort((a,b)=>a.valueOf()-b.valueOf())[0];
+    const latestReg = users
+      .map(u => dayjs(u.registered.date))
+      .sort((a,b)=>b.valueOf()-a.valueOf())[0];
+    document.getElementById('summary').innerHTML = `
+      ผู้ใช้ทั้งหมด: <strong>${total}</strong><br>
+      จำนวนประเทศที่ได้: <strong>${countries}</strong><br>
+      อายเฉลี่ย: <strong>${avgAge}</strong><br>
+      วันที่สมัครแรกสุด: <strong>${earliestReg.format('YYYY-MM-DD')}</strong><br>
+      วันที่สมัครล่าสุด: <strong>${latestReg.format('YYYY-MM-DD')}</strong>
+    `;
+  }
+
+  document.getElementById('fetchBtn').addEventListener('click', async () => {
+    const countEl = document.getElementById('count');
+    let count = parseInt(countEl.value, 10);
+    if (isNaN(count) || count < 1) count = 10;
+    if (count > 100) count = 100;
+    countEl.value = count;
+
+    document.getElementById('summary').textContent = 'กำลังโหลดข้อมูล...';
+    try {
+      const data = await fetchUsers(count);
+      const users = data.results || [];
+      if (!users.length) {
+        document.getElementById('summary').textContent = 'ไม่พบผู้ใช้';
+        return;
+      }
+      updateSummary(users);
+      renderCharts(users);
+      renderUserList(users);
+    } catch (err) {
+      console.error(err);
+      document.getElementById('summary').textContent = 'เกิดข้อผิดพลาด: ' + (err.message || 'ไม่ทราบสาเหตุ');
+    }
+  });
+
+  // initial load
+  document.getElementById('fetchBtn').click();
+</script>
+</body>
+</html>
